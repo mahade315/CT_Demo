@@ -529,15 +529,30 @@
       overflow: visible;
     }
 
-    /* Sidebar full-width, no fixed height scroll */
+    /* Dissolve sidebar so its children join .app's flex flow directly,
+       allowing the map-area to be reordered between panels via CSS order */
     .sidebar {
       width: 100%;
       border-right: none;
-      border-bottom: 1px solid var(--border);
+      border-bottom: none;
       overflow-y: visible;
+      display: contents;
     }
 
-    /* Map gets a fixed height below the sidebar */
+    /* Order: Location(1) → Map(2) → Project type(3) → Questions(4) → Powered(5) */
+    .sidebar > .panel:nth-child(1) { order: 1; }
+    .map-area                      { order: 2; }
+    .sidebar > .panel:nth-child(2) { order: 3; }
+    .sidebar > .panel:nth-child(3) { order: 4; }
+    .powered                       { order: 5; }
+
+    /* Re-apply panel styles now that the sidebar wrapper is dissolved */
+    .sidebar > .panel {
+      border-bottom: 1px solid var(--border);
+      background: var(--white);
+    }
+
+    /* Map gets a fixed height right after the location box */
     .map-area {
       flex: none;
       height: 55vw;
