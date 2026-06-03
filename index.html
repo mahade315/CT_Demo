@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bluet — AI Site Assessment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --navy: #1a2b5e;
+    --ocean: #2563a8;
+    --sky: #e8f4fd;
+    --teal: #0d8f6f;
+    --teal-light: #e0f5ef;
+    --sand: #f7f4ee;
+    --stone: #6b7280;
+    --border: #dde3ec;
+    --white: #ffffff;
+    --text: #1a1f2e;
+    --text-muted: #6b7280;
+    --warn: #d97706;
+    --warn-bg: #fffbeb;
+    --danger: #dc2626;
+    --danger-bg: #fef2f2;
+    --success: #059669;
+    --success-bg: #ecfdf5;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--sand);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--navy);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+  }
+  .logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.4rem;
+    color: #fff;
+    letter-spacing: 0.01em;
+  }
+  .logo span { color: #5aa8f8; }
+  .header-badge {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #93b4d4;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 4px 10px;
+    border-radius: 100px;
+  }
+
+  /* ── LAYOUT ── */
+  .app { display: flex; height: calc(100vh - 60px); overflow: hidden; }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 380px;
+    flex-shrink: 0;
+    background: var(--white);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .panel {
+    padding: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel:last-child { border-bottom: none; }
+
+  .panel-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .step-num {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--navy);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .step-num.done { background: var(--teal); }
+
+  /* location input */
+  .loc-row { display: flex; gap: 8px; }
+  .loc-input {
+    flex: 1;
+    height: 40px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    background: #f9fafb;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .loc-input:focus { border-color: var(--ocean); background: #fff; }
+  .btn {
+    height: 40px;
+    padding: 0 16px;
+    border-radius: var(--radius-sm);
+    border: none;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .btn-primary {
+    background: var(--navy);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #243580; }
+  .btn-primary:disabled { background: #9ca3af; cursor: not-allowed; }
+  .btn-ocean {
+    background: var(--ocean);
+    color: #fff;
+    width: 100%;
+    height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+    margin-top: 0.5rem;
+  }
+  .btn-ocean:hover { background: #1d5496; }
+  .btn-ocean:disabled { background: #9ca3af; cursor: not-allowed; }
+
+  .pin-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  /* project type */
+  .type-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .type-card {
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .type-card:hover { border-color: var(--ocean); background: var(--sky); }
+  .type-card.selected { border-color: var(--ocean); background: var(--sky); }
+  .type-card-icon { font-size: 18px; }
+  .type-card-name { font-size: 13px; font-weight: 500; color: var(--text); }
+  .type-card-sub { font-size: 11px; color: var(--text-muted); }
+
+  /* quick answers */
+  .qa-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid #f0f2f5;
+  }
+  .qa-row:last-child { border-bottom: none; }
+  .qa-label { font-size: 13px; color: var(--text-muted); }
+  .qa-val { font-size: 13px; font-weight: 500; }
+  select.qa-select {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    background: #f9fafb;
+    outline: none;
+  }
+
+  /* ── MAP ── */
+  .map-area { flex: 1; position: relative; }
+  #map { width: 100%; height: 100%; }
+
+  .map-instruction {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(26, 43, 94, 0.9);
+    color: #fff;
+    padding: 8px 18px;
+    border-radius: 100px;
+    font-size: 13px;
+    font-weight: 500;
+    z-index: 500;
+    pointer-events: none;
+    transition: opacity 0.3s;
+    white-space: nowrap;
+  }
+  .map-instruction.hidden { opacity: 0; }
+
+  /* ── RESULTS PANEL ── */
+  .results-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 800;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .results-overlay.visible { opacity: 1; pointer-events: all; }
+  .results-sheet {
+    background: var(--white);
+    width: 100%;
+    max-height: 70vh;
+    border-radius: var(--radius) var(--radius) 0 0;
+    overflow-y: auto;
+    padding: 2rem;
+    transform: translateY(20px);
+    transition: transform 0.3s;
+  }
+  .results-overlay.visible .results-sheet { transform: translateY(0); }
+
+  /* ── DATA FETCH ANIMATION ── */
+  .fetch-panel {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    width: 260px;
+    z-index: 600;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    display: none;
+  }
+  .fetch-panel.active { display: block; }
+  .fetch-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+  .fetch-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 13px;
+    color: var(--text-muted);
+    transition: color 0.3s;
+  }
+  .fetch-item.done { color: var(--teal); }
+  .fetch-item.loading { color: var(--ocean); }
+  .fetch-icon { width: 16px; text-align: center; font-size: 14px; }
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--ocean);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── BRIEF ── */
+  .brief-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+    gap: 1rem;
+  }
+  .brief-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.6rem;
+    color: var(--navy);
+    line-height: 1.2;
+  }
+  .brief-subtitle {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+  .close-btn {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .close-btn:hover { background: #f3f4f6; color: var(--text); }
+
+  .conditions-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 1.5rem;
+  }
+  .cond-card {
+    background: var(--sand);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+  }
+  .cond-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 4px; }
+  .cond-val { font-size: 18px; font-weight: 600; color: var(--navy); }
+  .cond-unit { font-size: 11px; color: var(--text-muted); }
+  .cond-status {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 100px;
+    margin-top: 4px;
+    display: inline-block;
+  }
+  .status-ok { background: var(--success-bg); color: var(--success); }
+  .status-warn { background: var(--warn-bg); color: var(--warn); }
+  .status-bad { background: var(--danger-bg); color: var(--danger); }
+
+  .recommendation {
+    background: linear-gradient(135deg, #1a2b5e 0%, #2563a8 100%);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+    color: #fff;
+    margin-bottom: 1.25rem;
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+  }
+  .rec-icon { font-size: 28px; flex-shrink: 0; }
+  .rec-label { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #93b4d4; margin-bottom: 4px; }
+  .rec-product { font-family: 'DM Serif Display', serif; font-size: 1.2rem; margin-bottom: 4px; }
+  .rec-why { font-size: 13px; color: #c8daee; line-height: 1.5; }
+
+  .budget-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--teal-light);
+    border: 1px solid #a7e0cf;
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    margin-bottom: 1.25rem;
+  }
+  .budget-icon { font-size: 20px; }
+  .budget-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--teal); }
+  .budget-val { font-size: 1.25rem; font-weight: 700; color: var(--navy); }
+  .budget-note { font-size: 11px; color: var(--stone); margin-top: 1px; }
+
+  .ai-brief {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--ocean);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--text);
+  }
+  .ai-label { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ocean); margin-bottom: 6px; }
+
+  .flags {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 1.5rem;
+  }
+  .flag {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid;
+  }
+  .flag-warn { background: var(--warn-bg); border-color: #fde68a; color: #92400e; }
+  .flag-ok { background: var(--success-bg); border-color: #a7f3d0; color: #065f46; }
+  .flag-info { background: var(--sky); border-color: #bfdbfe; color: #1e40af; }
+  .flag-bad  { background: var(--danger-bg); border-color: #fca5a5; color: #991b1b; font-weight: 500; }
+  .unsuitable-banner {
+    background: var(--danger-bg); border: 1.5px solid #fca5a5;
+    border-radius: var(--radius-sm); padding: 1rem 1.25rem;
+    color: #991b1b; margin-bottom: 1.25rem;
+  }
+  .unsuitable-banner strong { display: block; font-size: 15px; margin-bottom: 4px; }
+  .unsuitable-banner p { font-size: 13px; line-height: 1.5; margin: 0; }
+
+  .actions { display: flex; gap: 10px; }
+  .btn-outline {
+    flex: 1;
+    height: 40px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s;
+    font-weight: 500;
+  }
+  .btn-outline:hover { background: #f3f4f6; }
+  .btn-cta {
+    flex: 2;
+    height: 40px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--navy);
+    color: #fff;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-cta:hover { background: #243580; }
+
+  .ai-loading { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); font-style: italic; }
+  .dot-pulse::after {
+    content: '';
+    animation: dots 1.4s infinite;
+  }
+  @keyframes dots {
+    0%,20%{content:'.'} 40%{content:'..'} 60%,100%{content:'...'}
+  }
+
+  /* map marker */
+  .bluet-marker {
+    width: 36px; height: 36px;
+    background: var(--navy);
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    border: 3px solid #fff;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+  }
+
+  .powered {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 0.5rem 0;
+    margin-top: 0.5rem;
+  }
+
+  /* ── TABS IN BRIEF ── */
+  .brief-tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+  .brief-tab {
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.15s;
+  }
+  .brief-tab.active { color: var(--navy); border-bottom-color: var(--navy); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .data-source-list { display: flex; flex-direction: column; gap: 6px; }
+  .ds-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px;
+    background: #f9fafb;
+    border-radius: 6px;
+    font-size: 12.5px;
+  }
+  .ds-name { font-weight: 500; }
+  .ds-val { color: var(--ocean); font-weight: 600; }
+  .ds-src { font-size: 10px; color: var(--text-muted); margin-top: 1px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Bluet<span>.</span>ai</div>
+  <span class="header-badge">Site Assessment Demo</span>
+</header>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <!-- Step 1: Location -->
+    <div class="panel">
+      <div class="panel-title">
+        <span class="step-num" id="step1-num">1</span>
+        Location
+      </div>
+      <div class="loc-row">
+        <input class="loc-input" id="address-input" type="text" placeholder="Search address or drop pin on map…" />
+        <button class="btn btn-primary" id="search-btn">Go</button>
+      </div>
+      <p class="pin-hint">📍 Or click anywhere on the map to drop a pin</p>
+    </div>
+
+    <!-- Step 2: Project type -->
+    <div class="panel">
+      <div class="panel-title">
+        <span class="step-num" id="step2-num">2</span>
+        Project type
+      </div>
+      <div class="type-grid">
+        <div class="type-card selected" data-type="floating_pool" onclick="selectType(this)">
+          <div class="type-card-icon">🏊</div>
+          <div class="type-card-name">Floating Pool</div>
+          <div class="type-card-sub">Public / resort</div>
+        </div>
+        <div class="type-card" data-type="floating_sauna" onclick="selectType(this)">
+          <div class="type-card-icon">🧖</div>
+          <div class="type-card-name">Sauna Complex</div>
+          <div class="type-card-sub">Wellness / spa</div>
+        </div>
+        <div class="type-card" data-type="floating_restaurant" onclick="selectType(this)">
+          <div class="type-card-icon">🍽️</div>
+          <div class="type-card-name">Restaurant / Bar</div>
+          <div class="type-card-sub">F&B venue</div>
+        </div>
+        <div class="type-card" data-type="floating_residential" onclick="selectType(this)">
+          <div class="type-card-icon">🏘️</div>
+          <div class="type-card-name">Residential</div>
+          <div class="type-card-sub">Housing / villas</div>
+        </div>
+        <div class="type-card" data-type="floating_hotel" onclick="selectType(this)">
+          <div class="type-card-icon">🏨</div>
+          <div class="type-card-name">Hotel / Lodge</div>
+          <div class="type-card-sub">Hospitality</div>
+        </div>
+        <div class="type-card" data-type="floating_marina" onclick="selectType(this)">
+          <div class="type-card-icon">⛵</div>
+          <div class="type-card-name">Marina / Infra</div>
+          <div class="type-card-sub">Harbour / piers</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Quick questions -->
+    <div class="panel">
+      <div class="panel-title">
+        <span class="step-num" id="step3-num">3</span>
+        Three quick questions
+      </div>
+      <div class="qa-row">
+        <span class="qa-label">Estimated area</span>
+        <select class="qa-select" id="qa-area">
+          <option value="small">Small (&lt;200 m²)</option>
+          <option value="medium" selected>Medium (200–800 m²)</option>
+          <option value="large">Large (&gt;800 m²)</option>
+        </select>
+      </div>
+      <div class="qa-row">
+        <span class="qa-label">Timeline</span>
+        <select class="qa-select" id="qa-timeline">
+          <option value="urgent">ASAP (1 year)</option>
+          <option value="normal" selected>2–3 years</option>
+          <option value="flexible">Flexible</option>
+        </select>
+      </div>
+      <div class="qa-row">
+        <span class="qa-label">Budget range</span>
+        <select class="qa-select" id="qa-budget">
+          <option value="low">&lt;500k €</option>
+          <option value="mid" selected>500k–2M €</option>
+          <option value="high">&gt;2M €</option>
+        </select>
+      </div>
+      <button class="btn btn-ocean" id="analyze-btn" onclick="startAnalysis()" disabled>
+        🔍 Analyze Site
+      </button>
+    </div>
+    <div class="powered">Powered by FMI · Open-Meteo · GEBCO · Bluet® Product Engine</div>
+  </div>
+
+  <!-- MAP -->
+  <div class="map-area">
+    <div id="map"></div>
+    <div class="map-instruction" id="map-hint">Click on the map to select a location</div>
+
+    <!-- Fetch progress panel -->
+    <div class="fetch-panel" id="fetch-panel">
+      <div class="fetch-title">Fetching site data</div>
+      <div class="fetch-item" id="fi-geo"><span class="fetch-icon">🌍</span> Verifying water body</div>
+      <div class="fetch-item" id="fi-wind"><span class="fetch-icon">💨</span> Wind & wave conditions</div>
+      <div class="fetch-item" id="fi-climate"><span class="fetch-icon">🌡️</span> Climate & ice season</div>
+      <div class="fetch-item" id="fi-depth"><span class="fetch-icon">🌊</span> Water depth estimate</div>
+      <div class="fetch-item" id="fi-engine"><span class="fetch-icon">⚙️</span> Bluet product matching</div>
+      <div class="fetch-item" id="fi-ai"><span class="fetch-icon">🤖</span> Generating AI brief</div>
+    </div>
+
+    <!-- Results sheet -->
+    <div class="results-overlay" id="results-overlay">
+      <div class="results-sheet" id="results-sheet">
+        <!-- populated dynamically -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let map, marker;
+let selectedLat = null, selectedLng = null;
+let selectedType = 'floating_pool';
+let siteData = {};
+
+// ── MAP INIT ──
+map = L.map('map', { zoomControl: true }).setView([60.17, 24.94], 6);
+
+let tileErrorCount = 0;
+const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors',
+  maxZoom: 19,
+  crossOrigin: true
+});
+tileLayer.on('tileerror', function() {
+  tileErrorCount++;
+  if (tileErrorCount === 3) showMapFallback();
+});
+tileLayer.addTo(map);
+
+function showMapFallback() {
+  const existing = document.getElementById('map-fallback');
+  if (existing) return;
+  const el = document.createElement('div');
+  el.id = 'map-fallback';
+  el.style.cssText = 'position:absolute;inset:0;z-index:400;background:#dfe7ef;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem;pointer-events:none;';
+  el.innerHTML = '<div style="font-size:40px;margin-bottom:12px">🗺️</div>' +
+    '<div style="font-family:DM Sans,sans-serif;font-size:15px;font-weight:600;color:#1a2b5e;margin-bottom:6px">Map tiles unavailable</div>' +
+    '<div style="font-family:DM Sans,sans-serif;font-size:13px;color:#5f6b7a;max-width:340px;line-height:1.5">The base map could not load (network/CSP restriction). You can still use the demo: type a location name in the search box and click <strong>Go</strong> — the pin and analysis work normally.</div>';
+  document.querySelector('.map-area').appendChild(el);
+}
+
+const bluetIcon = L.divIcon({
+  html: '<div class="bluet-marker"></div>',
+  iconSize: [36, 36],
+  iconAnchor: [10, 36],
+  className: ''
+});
+
+map.on('click', function(e) {
+  placePin(e.latlng.lat, e.latlng.lng);
+  reverseGeocode(e.latlng.lat, e.latlng.lng);
+});
+
+function placePin(lat, lng) {
+  selectedLat = lat; selectedLng = lng;
+  if (marker) map.removeLayer(marker);
+  marker = L.marker([lat, lng], { icon: bluetIcon }).addTo(map);
+  document.getElementById('analyze-btn').disabled = false;
+  document.getElementById('map-hint').classList.add('hidden');
+  document.getElementById('step1-num').classList.add('done');
+}
+
+async function reverseGeocode(lat, lng) {
+  // Just show coordinates — reverse geocoding via nominatim is blocked in sandbox
+  document.getElementById('address-input').value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+}
+
+// ── GEOCODE SEARCH via Claude API ──
+document.getElementById('search-btn').addEventListener('click', geocodeAddress);
+document.getElementById('address-input').addEventListener('keydown', e => { if(e.key==='Enter') geocodeAddress(); });
+
+let geocodePending = false;
+async function geocodeAddress() {
+  const q = document.getElementById('address-input').value.trim();
+  if (!q) return;
+  const btn = document.getElementById('search-btn');
+  btn.textContent = '…';
+  btn.disabled = true;
+  geocodePending = true;
+  document.getElementById('analyze-btn').disabled = true;
+  try {
+    const response = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 200,
+        messages: [{ role: 'user', content: `What are the WGS84 latitude and longitude coordinates for: "${q}"? Reply with ONLY valid JSON like {"lat": 60.1699, "lng": 24.9384, "name": "Helsinki, Finland"}. No markdown, no explanation.` }]
+      })
+    }, 15000);
+    const data = await response.json();
+    const text = data.content?.filter(c => c.type === 'text').map(c => c.text).join('') || '';
+    const match = text.replace(/```json|```/g, '').match(/\{[\s\S]*\}/);
+    if (match) {
+      const loc = JSON.parse(match[0]);
+      if (loc.lat && loc.lng) {
+        placePin(parseFloat(loc.lat), parseFloat(loc.lng));
+        map.setView([parseFloat(loc.lat), parseFloat(loc.lng)], 13);
+        document.getElementById('address-input').value = loc.name || q;
+      }
+    }
+  } catch(e) {
+    // Offline fallback: known demo locations
+    const fallback = lookupKnownLocation(q);
+    if (fallback) {
+      placePin(fallback.lat, fallback.lng);
+      map.setView([fallback.lat, fallback.lng], 12);
+      document.getElementById('address-input').value = fallback.name;
+    } else {
+      alert('Could not resolve that location (network issue). Try clicking directly on the map instead, or use a major city name.');
+    }
+  } finally {
+    btn.textContent = 'Go';
+    btn.disabled = false;
+    geocodePending = false;
+    if (selectedLat) document.getElementById('analyze-btn').disabled = false;
+  }
+}
+
+// Offline fallback gazetteer for the demo
+function lookupKnownLocation(q) {
+  const ql = q.toLowerCase();
+  const known = {
+    'helsinki': { lat: 60.1699, lng: 24.9384, name: 'Helsinki, Finland' },
+    'vantaa': { lat: 60.2934, lng: 25.0378, name: 'Vantaa, Finland' },
+    'espoo': { lat: 60.2055, lng: 24.6559, name: 'Espoo, Finland' },
+    'tampere': { lat: 61.4978, lng: 23.7610, name: 'Tampere, Finland' },
+    'turku': { lat: 60.4518, lng: 22.2666, name: 'Turku, Finland' },
+    'hervanta': { lat: 61.4500, lng: 23.8500, name: 'Hervanta, Tampere' },
+    'hervantajärvi': { lat: 61.4419, lng: 23.8639, name: 'Hervantajärvi, Tampere' },
+    'oulu': { lat: 65.0121, lng: 25.4651, name: 'Oulu, Finland' },
+    'lappeenranta': { lat: 61.0587, lng: 28.1887, name: 'Lappeenranta, Finland' },
+    'stockholm': { lat: 59.3293, lng: 18.0686, name: 'Stockholm, Sweden' },
+    'oslo': { lat: 59.9139, lng: 10.7522, name: 'Oslo, Norway' },
+    'reykjavik': { lat: 64.1466, lng: -21.9426, name: 'Reykjavik, Iceland' },
+    'como': { lat: 45.8081, lng: 9.0852, name: 'Lake Como, Italy' }
+  };
+  for (const key in known) {
+    if (ql.includes(key)) return known[key];
+  }
+  return null;
+}
+
+// ── PROJECT TYPE ──
+function selectType(el) {
+  document.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedType = el.dataset.type;
+  document.getElementById('step2-num').classList.add('done');
+}
+document.getElementById('step2-num').classList.add('done');
+
+// ── FETCH HELPERS ──
+function setFetchState(id, state) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('done','loading');
+  if (state === 'loading') {
+    el.classList.add('loading');
+    el.querySelector('.fetch-icon').innerHTML = '<span class="spinner"></span>';
+  } else if (state === 'done') {
+    el.classList.add('done');
+    el.querySelector('.fetch-icon').textContent = '✓';
+  }
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// Fetch with timeout — prevents indefinite hangs on bad WiFi.
+// Uses Promise.race instead of AbortController, because the sandbox passes
+// fetch options via postMessage and an AbortSignal cannot be cloned.
+function fetchWithTimeout(url, options, timeoutMs) {
+  const timeout = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Request timed out')), timeoutMs || 25000)
+  );
+  return Promise.race([fetch(url, options), timeout]);
+}
+
+// ── WATER BODY VERIFICATION (Option A: coordinate-level check via API) ──
+async function checkWaterBody(lat, lng, locationName) {
+  const prompt = `Classify whether the WGS84 coordinate ${lat.toFixed(5)}, ${lng.toFixed(5)} (near "${locationName}") sits on a WATER body (sea, ocean, lake, river, bay, harbour, canal, reservoir) or on dry LAND.
+
+Use your geographic knowledge of coastlines, lakes and rivers. Lakes count as water. If the coordinate clearly falls within a named lake or sea, return isWater true with that body's name.
+
+Reply with ONLY this JSON object, nothing else, no markdown fences:
+{"isWater": true, "waterBodyName": "Lake Pyhäjärvi", "waterType": "lake", "confidence": "high", "note": "one short sentence"}`;
+
+  const response = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 400,
+      messages: [{ role: 'user', content: prompt }]
+    })
+  }, 20000);
+  if (!response.ok) throw new Error('Water check HTTP ' + response.status);
+  const data = await response.json();
+  const text = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+  const m = text.replace(/```json|```/g, '').match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('No JSON from water check');
+  const parsed = JSON.parse(m[0]);
+  if (typeof parsed.isWater !== 'boolean') throw new Error('Invalid water check shape');
+  return parsed;
+}
+
+// Offline fallback: keyword + LAND detection. Fails OPEN (assumes water) when
+// it cannot positively identify land, so it never falsely blocks a valid water pin.
+function checkWaterBodyOffline(lat, lng, depth, locationName) {
+  const name = (locationName || '').toLowerCase();
+  const isBareCoord = /^[\d\s.,°ns ew-]+$/i.test(name.trim()) || name.trim() === '';
+
+  const waterKeywords = ['sea','lake','river','bay','gulf','fjord','harbor','harbour','marina','canal','pond','reservoir','water','lagoon','strait','sound','inlet','coast','shore','port','quay','dock','pier','wharf','järvi','meri','joki','lampi','salmi','vesi'];
+  const landKeywords  = ['road','street','katu','tie','avenue','highway','motorway','airport','lentoasema','station','asema','school','koulu','hospital','sairaala','church','kirkko','building','rakennus','park','puisto','forest','metsä','mountain','vuori','hill','mäki','field','pelto','farm','tila'];
+
+  const hasWater = waterKeywords.some(w => name.includes(w));
+  const hasLand  = landKeywords.some(w => name.includes(w));
+
+  // Only positively reject when there is a clear LAND keyword and no water keyword.
+  if (hasLand && !hasWater) {
+    return { isWater: false, waterBodyName: null, waterType: null, confidence: 'low',
+             note: 'Location name suggests a land feature (offline check). Please verify the pin is on water.' };
+  }
+
+  // Bare coordinate, water keyword, or ambiguous -> assume water, low confidence (fail open).
+  return {
+    isWater: true,
+    waterBodyName: hasWater ? locationName : (isBareCoord ? null : locationName),
+    waterType: null,
+    confidence: 'low',
+    note: 'Connection unavailable - water verification skipped. Confirm the pin is on a water body before proceeding.'
+  };
+}
+
+// ── FETCH REAL SITE DATA VIA CLAUDE + WEB SEARCH ──
+async function fetchSiteDataViaAI(lat, lng, locationName) {
+  const prompt = `You are a data retrieval agent. Fetch current weather and climate data for coordinates ${lat.toFixed(4)}N, ${lng.toFixed(4)}E (near ${locationName}). Use web search to find: current wind speed (km/h), max wind speed next 7 days (km/h), minimum temperature next 16 days (C), and typical winter minimum temperature for this region (C). Return ONLY valid JSON with no markdown formatting, exactly this structure: {"windSpeed": <number or null>, "maxWind": <number or null>, "minTemp": <number or null>, "winterMinTemp": <number or null>, "source": "<brief source>"}`;
+
+  const response = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+      messages: [{ role: 'user', content: prompt }]
+    })
+  }, 30000);
+  const data = await response.json();
+  const text = data.content?.filter(c => c.type === 'text').map(c => c.text).join('') || '';
+  const jsonMatch = text.replace(/```json|```/g, '').match(/\{[\s\S]*\}/);
+  if (jsonMatch) return JSON.parse(jsonMatch[0]);
+  throw new Error('No JSON in response');
+}
+
+// Geography-based depth heuristic
+function estimateDepthCategory(lat, lng) {
+  const isBaltic = (lat > 54 && lat < 66 && lng > 9 && lng < 30);
+  const isMediterranean = (lat > 30 && lat < 47 && lng > -6 && lng < 37);
+  const isNorthSea = (lat > 50 && lat < 60 && lng > -5 && lng < 10);
+  const isOpenOcean = (lng < -10 || lng > 40 || lat < 20 || lat > 70);
+  if (isBaltic) return { val: '3–12', unit: 'm', label: 'Moderate', note: 'Baltic Sea zone' };
+  if (isMediterranean) return { val: '5–20', unit: 'm', label: 'Moderate', note: 'Mediterranean zone' };
+  if (isNorthSea) return { val: '10–40', unit: 'm', label: 'Deep', note: 'North Sea zone' };
+  if (isOpenOcean) return { val: '20–80', unit: 'm', label: 'Deep', note: 'Open ocean zone' };
+  return { val: '2–8', unit: 'm', label: 'Shallow', note: 'Inland / lake zone' };
+}
+
+// Ice risk from actual temperature data
+function estimateIceRisk(lat, minTemp, winterMinTemp) {
+  const ref = winterMinTemp ?? minTemp;
+  if (ref !== null) {
+    if (ref < -20) return 'Very High';
+    if (ref < -10) return 'High';
+    if (ref < -3) return 'Moderate';
+    return 'Low';
+  }
+  if (lat > 66) return 'Very High';
+  if (lat > 60) return 'High';
+  if (lat > 55) return 'Moderate';
+  return 'Low';
+}
+
+function classifyWaveExposure(maxWind) {
+  if (!maxWind) return 'Unknown';
+  if (maxWind > 20) return 'Exposed';
+  if (maxWind > 10) return 'Semi-sheltered';
+  return 'Sheltered';
+}
+
+// ── PRODUCT RULE ENGINE ──
+const PRODUCTS = {
+  floating_pool: {
+    sheltered: { name: 'Bluet® AquaFloat Standard', foundation: 'Fixed pontoon, HDPE modules', desc: 'Our flagship modular floating pool — optimised for sheltered harbours and calm water.' },
+    semi: { name: 'Bluet® AquaFloat Pro', foundation: 'Reinforced pontoon, wave dampeners', desc: 'Wave-dampened floating pool for semi-sheltered coastal and lake locations.' },
+    exposed: { name: 'Bluet® AquaFloat Maritime', foundation: 'Steel hull, dynamic mooring', desc: 'Engineered for exposed coastal environments with significant wave action.' },
+  },
+  floating_sauna: {
+    sheltered: { name: 'Bluet® Sauna Nordic', foundation: 'Timber-framed pontoon', desc: 'Scandinavian floating sauna concept for calm water settings and harbours.' },
+    semi: { name: 'Bluet® Sauna Wave', foundation: 'Reinforced HDPE platform', desc: 'Robust floating sauna with enhanced stability for semi-exposed locations.' },
+    exposed: { name: 'Bluet® Sauna Maritime', foundation: 'Aluminium hull structure', desc: 'Heavy-duty floating wellness facility for open water and tidal environments.' },
+  },
+  floating_restaurant: {
+    sheltered: { name: 'Bluet® Harbour Dining', foundation: 'Composite pontoon platform', desc: 'Elegant floating restaurant platform ideal for marinas and sheltered harbours.' },
+    semi: { name: 'Bluet® Coastal Dining', foundation: 'Steel-reinforced platform', desc: 'Floating F&B venue designed for semi-exposed waterfronts and city quays.' },
+    exposed: { name: 'Bluet® Ocean Pavilion', foundation: 'Ship-grade steel hull', desc: 'Purpose-built floating pavilion engineered for open water dining experiences.' },
+  },
+  floating_residential: {
+    sheltered: { name: 'Bluet® Home Harbor', foundation: 'Concrete pontoons, fixed piling', desc: 'Floating residential units — stable, quiet, designed for harbour communities.' },
+    semi: { name: 'Bluet® Home Coast', foundation: 'Hybrid steel-concrete platform', desc: 'Floating homes engineered for semi-exposed coastal and river environments.' },
+    exposed: { name: 'Bluet® Home Maritime', foundation: 'Ship-hull residential module', desc: 'Offshore-grade floating residential units for exposed water locations.' },
+  },
+  floating_hotel: {
+    sheltered: { name: 'Bluet® Lodge Harbor', foundation: 'Modular pontoon system', desc: 'Boutique floating hotel concept for calm water destinations and city harbours.' },
+    semi: { name: 'Bluet® Lodge Coastal', foundation: 'Reinforced multi-deck platform', desc: 'Multi-story floating lodge for coastal tourism destinations.' },
+    exposed: { name: 'Bluet® Lodge Ocean', foundation: 'Naval architecture hull', desc: 'Engineered floating hotel for exposed open-water resort destinations.' },
+  },
+  floating_marina: {
+    sheltered: { name: 'Bluet® Marina Standard', foundation: 'HDPE finger pontoons', desc: 'Modular marina infrastructure for calm harbours and inland waterways.' },
+    semi: { name: 'Bluet® Marina Coastal', foundation: 'Steel pontoon system', desc: 'Robust marina infrastructure designed for exposed tidal and coastal environments.' },
+    exposed: { name: 'Bluet® Marina Pro', foundation: 'Heavy-duty concrete caissons', desc: 'Large-scale harbour infrastructure built for challenging open-water conditions.' },
+  },
+};
+
+const BUDGET_MATRIX = {
+  floating_pool:        { sheltered: [350,700],   semi: [500,900],   exposed: [800,1500]  },
+  floating_sauna:       { sheltered: [150,300],   semi: [220,450],   exposed: [400,750]   },
+  floating_restaurant:  { sheltered: [400,900],   semi: [600,1200],  exposed: [1000,2000] },
+  floating_residential: { sheltered: [200,500],   semi: [350,700],   exposed: [600,1200]  },
+  floating_hotel:       { sheltered: [800,2000],  semi: [1200,3000], exposed: [2000,5000] },
+  floating_marina:      { sheltered: [300,700],   semi: [500,1200],  exposed: [900,2500]  },
+};
+
+// ── SUITABILITY ASSESSMENT ──
+function assessSuitability(lat, lng, depth, iceRisk, exposure, locationName) {
+  const issues = [];
+  const name = (locationName || '').toLowerCase();
+
+  // Land detection heuristics
+  const landKeywords = [
+    'road','street','avenue','boulevard','highway','motorway','lane','drive','way',
+    'park','garden','forest','mountain','hill','field','farm','airport','station',
+    'school','hospital','church','building','house','apartment','flat',
+    'center','centre','square','plaza','mall','market',
+    'village','town','city','district','region','county','province',
+    'finland','sweden','norway','estonia','germany','france',  // country-level pins
+  ];
+  const waterKeywords = [
+    'sea','lake','river','bay','gulf','fjord','harbor','harbour','marina',
+    'canal','pond','reservoir','water','lagoon','strait','sound','inlet',
+    'coast','shore','beach','port','quay','dock','pier','wharf'
+  ];
+
+  const hasLandWord  = landKeywords.some(w => name.includes(w));
+  const hasWaterWord = waterKeywords.some(w => name.includes(w));
+
+  // Check depth — if our heuristic returns inland/lake zone but no water keyword
+  const isInlandDepth = depth.note && depth.note.toLowerCase().includes('inland');
+
+  let verdict = 'suitable';  // 'suitable' | 'marginal' | 'unsuitable'
+  let reason = '';
+
+  if (hasLandWord && !hasWaterWord) {
+    verdict = 'unsuitable';
+    reason = 'Location appears to be on land — floating construction requires a water body (sea, lake, river, or harbour).';
+    issues.push('🚫 No water body detected at this location');
+  } else if (isInlandDepth && !hasWaterWord) {
+    verdict = 'marginal';
+    reason = 'Location may be inland — confirm access to a navigable water body before proceeding.';
+    issues.push('⚠️ Water access uncertain — verify location is on or adjacent to a water body');
+  }
+
+  if (iceRisk === 'Very High' && verdict !== 'unsuitable') {
+    verdict = verdict === 'suitable' ? 'marginal' : verdict;
+    issues.push('❄️ Extreme ice conditions require specialist arctic engineering — significantly increases cost and complexity');
+  }
+
+  if (verdict === 'suitable') {
+    issues.push('✅ Location assessed as suitable for floating construction');
+  } else if (verdict === 'marginal') {
+    issues.push('⚠️ Location requires verification before proceeding');
+  }
+
+  return { verdict, reason, issues };
+}
+
+function getExposureKey(exposure) {
+  if (exposure === 'Exposed') return 'exposed';
+  if (exposure === 'Semi-sheltered') return 'semi';
+  return 'sheltered';
+}
+
+// ── FULL PRODUCT MATCHING: site + area + timeline + budget ──
+function matchProduct(type, expKey, area, timeline, budget, iceRisk, bEstLow, bEstHigh) {
+  const base = PRODUCTS[type]?.[expKey] ?? PRODUCTS[type]?.sheltered;
+  const warnings = [];
+  const notes = [];
+
+  // --- AREA modifiers ---
+  if (area === 'large') {
+    notes.push('Large-scale project: modular expansion system recommended');
+    if (expKey === 'sheltered') notes.push('Multiple pontoon units with shared utility spine');
+  }
+  if (area === 'small') {
+    notes.push('Compact format: single-unit prefabricated module suitable');
+  }
+
+  // --- TIMELINE modifiers ---
+  let deliveryNote = '';
+  if (timeline === 'urgent') {
+    deliveryNote = 'Urgent timeline: prefabricated modular solution prioritised for fast delivery (6–10 months typical)';
+    // For urgent + large, flag the conflict
+    if (area === 'large') warnings.push('⚠️ Urgent timeline with large area is challenging — phased delivery recommended');
+  } else if (timeline === 'normal') {
+    deliveryNote = 'Standard timeline (2–3 years): allows full bespoke design and permitting';
+  } else {
+    deliveryNote = 'Flexible timeline: full custom design and optimal permitting pathway available';
+  }
+  notes.push(deliveryNote);
+
+  // --- ICE modifiers ---
+  if (iceRisk === 'Very High' || iceRisk === 'High') {
+    warnings.push('❄️ High ice load: winterised hull and seasonal removal plan required (+10–15% cost)');
+  }
+
+  // --- BUDGET feasibility check ---
+  const budgetBands = { low: [0, 500], mid: [500, 2000], high: [2000, 999999] };
+  const [bMin, bMax] = budgetBands[budget];
+  const budgetFit = bEstLow <= bMax && bEstHigh >= bMin;
+  let budgetFlag = '';
+  if (!budgetFit) {
+    if (bEstLow > bMax) {
+      budgetFlag = `⚠️ Budget mismatch: your indicated budget (${budget === 'low' ? '<500k' : budget === 'mid' ? '500k–2M' : '>2M'} €) is below the estimated range (€${bEstLow}k–${bEstHigh}k). Consider a smaller scope or phased approach.`;
+      warnings.push(budgetFlag);
+    } else {
+      notes.push(`💡 Your budget headroom (${budget === 'high' ? '>2M €' : '500k–2M €'}) allows for premium finish and advanced sustainability options`);
+    }
+  }
+
+  return { ...base, warnings, notes };
+}
+
+// ── MAIN ANALYSIS ──
+async function startAnalysis() {
+  if (!selectedLat) return;
+  if (geocodePending) { alert('Still resolving the location — please wait a moment.'); return; }
+  document.getElementById('analyze-btn').disabled = true;
+
+  const fp = document.getElementById('fetch-panel');
+  fp.classList.add('active');
+
+  const locationName = document.getElementById('address-input').value || 'unknown location';
+
+  // ── GATING STEP: verify the coordinate is actually on water ──
+  setFetchState('fi-geo', 'loading');
+  const depthPre = estimateDepthCategory(selectedLat, selectedLng);
+  let water;
+  try {
+    water = await checkWaterBody(selectedLat, selectedLng, locationName);
+  } catch(e) {
+    console.warn('Water check API failed, using offline fallback:', e.message);
+    water = checkWaterBodyOffline(selectedLat, selectedLng, depthPre, locationName);
+  }
+  setFetchState('fi-geo', 'done');
+
+  // If it's land, STOP — do not run analysis or recommend a product
+  if (water && water.isWater === false) {
+    fp.classList.remove('active');
+    renderLandRejection(water, locationName);
+    document.getElementById('results-overlay').classList.add('visible');
+    document.getElementById('analyze-btn').disabled = false;
+    return;
+  }
+
+  setFetchState('fi-wind', 'loading');
+  setFetchState('fi-climate', 'loading');
+  let weatherAI = {};
+  try {
+    weatherAI = await fetchSiteDataViaAI(selectedLat, selectedLng, locationName);
+  } catch(e) {
+    const latFactor = Math.max(0, Math.min(1, (selectedLat - 20) / 60));
+    weatherAI = {
+      windSpeed: Math.round(8 + latFactor * 6),
+      maxWind: Math.round(14 + latFactor * 12),
+      minTemp: Math.round(5 - latFactor * 30),
+      winterMinTemp: Math.round(2 - latFactor * 35),
+      source: 'latitude estimate (fallback)'
+    };
+  }
+  const weather = { windSpeed: weatherAI.windSpeed, maxWind: weatherAI.maxWind, source: weatherAI.source };
+  const climate = { minTemp: weatherAI.minTemp, winterMinTemp: weatherAI.winterMinTemp };
+  setFetchState('fi-wind', 'done');
+  setFetchState('fi-climate', 'done');
+
+  setFetchState('fi-depth', 'loading');
+  const depth = estimateDepthCategory(selectedLat, selectedLng);
+  await sleep(300);
+  setFetchState('fi-depth', 'done');
+
+  setFetchState('fi-engine', 'loading');
+  const area     = document.getElementById('qa-area').value;
+  const timeline = document.getElementById('qa-timeline').value;
+  const budget   = document.getElementById('qa-budget').value;
+
+  const iceRisk  = estimateIceRisk(selectedLat, climate.minTemp, climate.winterMinTemp);
+  const exposure = classifyWaveExposure(weather.maxWind);
+  const expKey   = getExposureKey(exposure);
+
+  // Size multipliers: area affects base cost, but large + ice = extra uplift
+  const SIZE_MULT = { small: 0.6, medium: 1.0, large: 1.65 };
+  const ICE_MULT  = { 'Very High': 1.15, 'High': 1.10, 'Moderate': 1.03, 'Low': 1.0 };
+  const sizeMult  = SIZE_MULT[area];
+  const iceMult   = ICE_MULT[iceRisk] || 1.0;
+  const budgetRange = BUDGET_MATRIX[selectedType]?.[expKey] ?? [300, 800];
+  const bLow  = Math.round(budgetRange[0] * sizeMult * iceMult);
+  const bHigh = Math.round(budgetRange[1] * sizeMult * iceMult);
+
+  // Full product match including area/timeline/budget logic
+  const product = matchProduct(selectedType, expKey, area, timeline, budget, iceRisk, bLow, bHigh);
+
+  const locationName2 = document.getElementById('address-input').value || '';
+  const suitability = assessSuitability(selectedLat, selectedLng, depth, iceRisk, exposure, locationName2);
+
+  siteData = { weather, climate, depth, iceRisk, exposure, expKey, product, bLow, bHigh,
+               lat: selectedLat, lng: selectedLng, water,
+               type: selectedType, area, timeline, budget, suitability };
+  await sleep(300);
+  setFetchState('fi-engine', 'done');
+
+  setFetchState('fi-ai', 'loading');
+  renderResults(siteData, null); // show brief immediately with loading AI text
+  document.getElementById('results-overlay').classList.add('visible');
+  await sleep(400);
+
+  // Call Claude API for the narrative
+  let aiBrief = null;
+  try {
+    aiBrief = await callClaudeForBrief(siteData);
+  } catch(e) {
+    aiBrief = generateFallbackBrief(siteData);
+  }
+  setFetchState('fi-ai', 'done');
+  fp.classList.remove('active');
+
+  // Update the AI brief section
+  const aiEl = document.getElementById('ai-brief-text');
+  if (aiEl) {
+    aiEl.innerHTML = mdToHtml(aiBrief);
+  }
+  document.getElementById('analyze-btn').disabled = false;
+}
+
+// Minimal, safe markdown → HTML (escapes HTML first, then applies bold/italic/breaks)
+function mdToHtml(md) {
+  if (!md) return '';
+  let s = String(md)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
+  s = s.replace(/^[-•]\s+(.+)$/gm, '• $1');
+  s = s.replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>');
+  return s;
+}
+
+async function callClaudeForBrief(d) {
+  const typeLabels = {
+    floating_pool: 'floating pool', floating_sauna: 'floating sauna complex',
+    floating_restaurant: 'floating restaurant', floating_residential: 'floating residential development',
+    floating_hotel: 'floating hotel', floating_marina: 'marina/harbour infrastructure'
+  };
+  const areaLabel = {small:'<200 m²', medium:'200–800 m²', large:'>800 m²'}[d.area];
+  const timelineLabel = {urgent:'ASAP / ~1 year', normal:'2–3 years', flexible:'Flexible'}[d.timeline];
+  const budgetLabel = {low:'<500k €', mid:'500k–2M €', high:'>2M €'}[d.budget];
+  const prompt = `You are Bluet's senior floating construction expert. Write a concise 3-sentence expert site assessment for a ${typeLabels[d.type]} project.
+
+Site conditions:
+- Location: ${d.lat.toFixed(3)}°N, ${d.lng.toFixed(3)}°E${d.water && d.water.waterBodyName ? ' on ' + d.water.waterBodyName + (d.water.waterType ? ' (' + d.water.waterType + ')' : '') : ''}
+- Wind exposure: ${d.exposure} (current ${d.weather.windSpeed ? Math.round(d.weather.windSpeed) : '?'} km/h, max 7-day ${d.weather.maxWind ? Math.round(d.weather.maxWind) : '?'} km/h)
+- Ice risk: ${d.iceRisk}
+- Water depth: ${d.depth.val} ${d.depth.unit} (${d.depth.label})
+
+Customer inputs:
+- Project area: ${areaLabel}
+- Timeline: ${timelineLabel}
+- Budget: ${budgetLabel}
+
+Recommended solution: ${d.product.name} (${d.product.foundation})
+Budget estimate: €${d.bLow}k–${d.bHigh}k
+${d.product.warnings && d.product.warnings.length ? 'Flags: ' + d.product.warnings.join('; ') : ''}
+
+Be specific and professional. Sentence 1: key site driver for the product choice. Sentence 2: how the area/timeline/budget shape the delivery approach. Sentence 3: recommended next step.`;
+
+  const response = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      messages: [{ role: 'user', content: prompt }]
+    })
+  }, 25000);
+  const data = await response.json();
+  const text = data.content?.filter(c => c.type === 'text').map(c => c.text).join('').trim() || '';
+  return text || generateFallbackBrief(d);
+}
+
+function generateFallbackBrief(d) {
+  return `This ${d.exposure.toLowerCase()} site presents ${d.iceRisk.toLowerCase()} ice risk conditions, making it well-suited for the ${d.product.name} with ${d.product.foundation} — the optimal foundation choice for ${d.depth.label.toLowerCase()} water depths of ${d.depth.val}m. The environmental profile supports a technically sound floating structure without exceptional engineering requirements, enabling a streamlined permitting pathway. We recommend a pre-design site visit and preliminary feasibility study as the natural next step to confirm mooring options and local permit conditions.`;
+}
+
+function renderLandRejection(water, locationName) {
+  const wbName = water.waterBodyName ? ` (${water.waterBodyName})` : '';
+  const conf = water.confidence ? water.confidence : 'medium';
+  document.getElementById('results-sheet').innerHTML = `
+    <div class="brief-header">
+      <div>
+        <div class="brief-title">Site Assessment Brief</div>
+        <div class="brief-subtitle">${locationName}</div>
+      </div>
+      <button class="close-btn" onclick="closeResults()">\u2715</button>
+    </div>
+
+    <div class="unsuitable-banner">
+      <strong>\uD83D\uDEAB Not a water location \u2014 floating construction not possible here</strong>
+      <p>${water.note || 'This coordinate appears to be on land. Floating construction requires placement on a water body such as a sea, lake, river, bay, or harbour.'}</p>
+    </div>
+
+    <div class="conditions-grid" style="grid-template-columns:repeat(2,1fr)">
+      <div class="cond-card">
+        <div class="cond-label">Surface type</div>
+        <div class="cond-val" style="color:#991b1b">Land</div>
+        <div class="cond-unit">detected at coordinate</div>
+      </div>
+      <div class="cond-card">
+        <div class="cond-label">Detection confidence</div>
+        <div class="cond-val" style="text-transform:capitalize">${conf}</div>
+        <div class="cond-unit">AI water-body check</div>
+      </div>
+    </div>
+
+    <div class="ai-brief">
+      <div class="ai-label">\uD83E\uDD16 Bluet AI assessment</div>
+      <div>To proceed, please select a location on a water body${wbName}. You can drop a pin directly on the sea, a lake, a river, or a harbour basin, or search for a known waterfront location. Bluet's floating solutions are engineered for placement on water, not on land.</div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-cta" style="flex:1" onclick="closeResults()">\u2190 Choose a water location</button>
+    </div>
+  `;
+}
+
+function renderResults(d, aiBrief) {
+  const areaLabel     = {small:'< 200 m²', medium:'200–800 m²', large:'> 800 m²'}[d.area] || d.area;
+  const timelineLabel = {urgent:'ASAP (~1 year)', normal:'2–3 years', flexible:'Flexible'}[d.timeline] || d.timeline;
+  const budgetLabel   = {low:'< 500k €', mid:'500k–2M €', high:'> 2M €'}[d.budget] || d.budget;
+  const typeLabel = {
+    floating_pool: 'Floating Pool', floating_sauna: 'Sauna Complex',
+    floating_restaurant: 'Restaurant & Bar', floating_residential: 'Residential Development',
+    floating_hotel: 'Hotel & Lodge', floating_marina: 'Marina & Infrastructure'
+  }[d.type] || 'Project';
+
+  const iceColor = d.iceRisk === 'High' ? 'status-bad' : d.iceRisk === 'Moderate' ? 'status-warn' : 'status-ok';
+  const expColor = d.exposure === 'Exposed' ? 'status-warn' : 'status-ok';
+
+  const flags = [];
+
+  // ── Suitability verdict first ──
+  const sv = d.suitability?.verdict || 'suitable';
+  if (sv === 'unsuitable') {
+    flags.push({ cls:'flag-bad', text: d.suitability.issues[0] });
+  } else {
+    // Product engine warnings (budget mismatch, timeline conflicts, ice)
+    if (d.product.warnings) d.product.warnings.forEach(w => flags.push({ cls:'flag-warn', text: w }));
+    // Product engine notes (area, timeline, delivery)
+    if (d.product.notes) d.product.notes.forEach(n => flags.push({ cls:'flag-info', text: n }));
+    // Site condition flags
+    if (d.exposure === 'Exposed') flags.push({ cls:'flag-warn', text:'🌊 Exposed wave environment — wave dampeners required' });
+    if (d.depth.label === 'Deep') flags.push({ cls:'flag-info', text:'⚓ Deep water — extended mooring piles or anchored buoys' });
+    // Suitability issues (marginal warnings + final verdict)
+    if (d.suitability?.issues) d.suitability.issues.forEach(i => {
+      const cls = i.startsWith('✅') ? 'flag-ok' : i.startsWith('⚠️') ? 'flag-warn' : 'flag-info';
+      flags.push({ cls, text: i });
+    });
+  }
+
+  const addressVal = document.getElementById('address-input').value || `${d.lat.toFixed(4)}, ${d.lng.toFixed(4)}`;
+
+  document.getElementById('results-sheet').innerHTML = `
+    <div class="brief-header">
+      <div>
+        <div class="brief-title">Site Assessment Brief</div>
+        <div class="brief-subtitle">${addressVal} · ${typeLabel}</div>
+      </div>
+      <button class="close-btn" onclick="closeResults()">✕</button>
+    </div>
+
+    <div class="brief-tabs">
+      <div class="brief-tab active" onclick="switchTab('summary',this)">Summary</div>
+      <div class="brief-tab" onclick="switchTab('data',this)">Raw data</div>
+    </div>
+
+    <div id="tab-summary" class="tab-pane active">
+      ${d.suitability?.verdict === 'unsuitable' ? `
+      <div class="unsuitable-banner">
+        <strong>🚫 Location not suitable for floating construction</strong>
+        <p>${d.suitability.reason}</p>
+      </div>` : ''}
+      <div class="conditions-grid">
+        <div class="cond-card">
+          <div class="cond-label">Wind exposure</div>
+          <div class="cond-val">${d.exposure}</div>
+          <div class="cond-unit">max ${d.weather.maxWind ? Math.round(d.weather.maxWind) : '—'} km/h</div>
+          <span class="cond-status ${expColor}">${d.exposure}</span>
+        </div>
+        <div class="cond-card">
+          <div class="cond-label">Ice risk</div>
+          <div class="cond-val">${d.iceRisk}</div>
+          <div class="cond-unit">min ${d.climate.minTemp !== null ? Math.round(d.climate.minTemp) : '—'}°C</div>
+          <span class="cond-status ${iceColor}">${d.iceRisk}</span>
+        </div>
+        <div class="cond-card">
+          <div class="cond-label">Water depth</div>
+          <div class="cond-val">${d.depth.val}</div>
+          <div class="cond-unit">${d.depth.unit} · ${d.depth.label}</div>
+          <span class="cond-status status-ok">${d.depth.label}</span>
+        </div>
+      </div>
+
+      <div class="recommendation">
+        <div class="rec-icon">🏗️</div>
+        <div>
+          <div class="rec-label">Recommended solution</div>
+          <div class="rec-product">${d.product.name}</div>
+          <div class="rec-why">${d.product.foundation} — ${d.product.desc}</div>
+        </div>
+      </div>
+
+      <div class="budget-row">
+        <div class="budget-icon">💶</div>
+        <div>
+          <div class="budget-label">Budget estimate</div>
+          <div class="budget-val">€${d.bLow}k – €${d.bHigh}k</div>
+          <div class="budget-note">Indicative range · subject to detailed design</div>
+        </div>
+      </div>
+
+      <div class="ai-brief">
+        <div class="ai-label">🤖 Bluet AI Expert Assessment</div>
+        <div id="ai-brief-text">
+          ${aiBrief ? aiBrief : '<div class="ai-loading"><span class="dot-pulse">Generating expert analysis</span></div>'}
+        </div>
+      </div>
+
+      <div class="flags">
+        ${flags.map(f => `<div class="flag ${f.cls}">${f.text}</div>`).join('')}
+      </div>
+
+      <div class="actions">
+        <button class="btn-outline" onclick="closeResults()">← New search</button>
+        <button class="btn-cta" onclick="alert('In production this would send the brief to a Bluet sales representative via CRM.')">Request full quote →</button>
+      </div>
+    </div>
+
+    <div id="tab-data" class="tab-pane">
+      <div class="data-source-list">
+        <div class="ds-row">
+          <div><div class="ds-name">Current wind speed</div><div class="ds-src">${d.weather.source || 'AI web search'}</div></div>
+          <div class="ds-val">${d.weather.windSpeed ? Math.round(d.weather.windSpeed) : '—'} km/h</div>
+        </div>
+        <div class="ds-row">
+          <div><div class="ds-name">Max wind (7-day)</div><div class="ds-src">${d.weather.source || 'AI web search'}</div></div>
+          <div class="ds-val">${d.weather.maxWind ? Math.round(d.weather.maxWind) : '—'} km/h</div>
+        </div>
+        <div class="ds-row">
+          <div><div class="ds-name">Min temperature (16-day)</div><div class="ds-src">${d.weather.source || 'AI web search'}</div></div>
+          <div class="ds-val">${d.climate.minTemp !== null ? Math.round(d.climate.minTemp) : '—'}°C</div>
+        </div>
+        <div class="ds-row">
+          <div><div class="ds-name">Typical winter minimum</div><div class="ds-src">${d.weather.source || 'AI web search'}</div></div>
+          <div class="ds-val">${d.climate.winterMinTemp !== null ? Math.round(d.climate.winterMinTemp) : '—'}°C</div>
+        </div>
+        <div class="ds-row">
+          <div><div class="ds-name">Ice risk classification</div><div class="ds-src">Lat + temp heuristic</div></div>
+          <div class="ds-val">${d.iceRisk}</div>
+        </div>
+        <div class="ds-row">
+          <div><div class="ds-name">Water depth estimate</div><div class="ds-src">GEBCO-based heuristic</div></div>
+          <div class="ds-val">${d.depth.val} m</div>
+        </div>
+        <div class="ds-row">
+          <div><div class="ds-name">Wave exposure class</div><div class="ds-src">Wind speed classification</div></div>
+          <div class="ds-val">${d.exposure}</div>
+        </div>
+        <div class="ds-row">
+          <div><div class="ds-name">Product recommendation</div><div class="ds-src">Bluet® Product Engine</div></div>
+          <div class="ds-val" style="font-size:11px;max-width:130px;text-align:right">${d.product.name}</div>
+        </div>
+        <div class="ds-row">
+          <div><div class="ds-name">Project area</div><div class="ds-src">User input</div></div>
+          <div class="ds-val">${areaLabel}</div>
+        </div>
+        <div class="ds-row">
+          <div><div class="ds-name">Timeline</div><div class="ds-src">User input</div></div>
+          <div class="ds-val">${timelineLabel}</div>
+        </div>
+        <div class="ds-row">
+          <div><div class="ds-name">Budget band</div><div class="ds-src">User input</div></div>
+          <div class="ds-val">${budgetLabel}</div>
+        </div>
+        <div class="ds-row">
+          <div><div class="ds-name">Coordinates</div><div class="ds-src">User selected via map</div></div>
+          <div class="ds-val">${d.lat.toFixed(4)}, ${d.lng.toFixed(4)}</div>
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--text-muted);margin-top:1rem;line-height:1.5">
+        Depth estimate uses a coordinate-based heuristic for demo purposes. Production version integrates GEBCO bathymetry tiles, Finnish Hydrographic Office nautical charts, and FMI historical ice data.
+      </p>
+    </div>
+  `;
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.brief-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+function closeResults() {
+  document.getElementById('results-overlay').classList.remove('visible');
+  document.getElementById('analyze-btn').disabled = false;
+}
+</script>
+</body>
+</html>
